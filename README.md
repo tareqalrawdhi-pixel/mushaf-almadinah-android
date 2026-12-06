@@ -1,22 +1,41 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# مصحف المدينة المنورة للأندرويد
 
-# Run and deploy your AI Studio app
+تطبيق أندرويد لقراءة القرآن الكريم باستخدام صفحات مصحف المدينة المنورة عالية الجودة، مع واجهة عربية مريحة وميزات مساعدة للقراءة والحفظ.
 
-This contains everything you need to run your app locally.
+## المميزات
 
-View your app in AI Studio: https://ai.studio/apps/dc8621bb-3a6a-414b-92fc-f90812da3576
+- عرض صفحات المصحف كاملة داخل التطبيق مع دعم التنقل بين الصفحات.
+- فهرس للسور والأجزاء والأحزاب لتسهيل الوصول إلى موضع القراءة.
+- حفظ العلامات المرجعية والملاحظات الشخصية.
+- البحث والوصول إلى بيانات الآيات والمفردات والتفاسير المرفقة.
+- دعم الاستماع إلى التلاوات وإدارة الملفات الصوتية محليًا.
+- تذكيرات للقراءة والمراجعة.
+- مشاركة الآيات.
+- واجهة عربية متجاوبة مع دعم الخطوط العربية المرفقة.
+- مزامنة قريبة اختيارية لبيانات المستخدم بين الأجهزة المتوافقة.
+- يعمل التطبيق اعتمادًا على أصول القرآن الموجودة داخل مجلد `app/src/main/assets`.
 
-## Run Locally
+## متطلبات البناء
 
-**Prerequisites:**  [Android Studio](https://developer.android.com/studio)
+- Android Studio حديث.
+- Android SDK وBuild Tools متوافقان مع إعدادات Gradle في المشروع.
+- جهاز أندرويد أو محاكي يعمل بإصدار Android مدعوم من إعدادات التطبيق.
 
+## تشغيل المشروع
 
-1. Open Android Studio
-2. Select **Open** and choose the directory containing this project
-3. Allow Android Studio to fix any incompatibilities as it imports the project.
-4. Create a file named `.env` in the project directory and set `GEMINI_API_KEY` in that file to your Gemini API key (see `.env.example` for an example)
-5. Remove this line from the app's `build.gradle.kts` file: `signingConfig = signingConfigs.getByName("debugConfig")`
-6. Run the app on an emulator or physical device
-7. If you have already published your app in AI Studio, please [request upload key reset](https://support.google.com/googleplay/android-developer/answer/9842756#zippy=%2Crequest-an-upload-key-reset) in Google Play Console.
+1. نزّل المستودع وافتحه في Android Studio.
+2. انتظر اكتمال مزامنة Gradle وتنزيل الاعتماديات.
+3. وصّل جهاز أندرويد أو شغّل محاكيًا.
+4. اختر وحدة `app` ثم اضغط **Run**.
+5. لإنشاء نسخة APK، استخدم من Android Studio: **Build → Build APK(s)**.
+
+## بنية المشروع
+
+- `app/src/main/java`: كود التطبيق وواجهاته.
+- `app/src/main/res`: الموارد والخطوط والأيقونات.
+- `app/src/main/assets/pages`: صفحات المصحف وعددها 604 صفحة.
+- `app/src/main/assets`: بيانات الآيات والتفاسير والمفردات.
+
+## ملاحظات
+
+هذا المستودع مخصص لمشروع تطبيق مصحف المدينة المنورة للأندرويد. احرص على الالتزام بحقوق الاستخدام والتوزيع الخاصة بالخطوط والمواد المرفقة عند إعادة توزيع التطبيق.
