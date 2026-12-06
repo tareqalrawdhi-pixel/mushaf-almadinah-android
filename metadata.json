@@ -1,0 +1,6 @@
+{
+  "name": "القرآن - مصحف المدينة",
+  "description": "تطبيق القرآن الكريم بمصحف المدينة النبوية الرسمي قراءة وسماعاً وتفسيراً ومعاني كلمات مع مزامنة صوتية وبحث فوري ووضع ليلي ومزامنة بين الأجهزة القريبة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
