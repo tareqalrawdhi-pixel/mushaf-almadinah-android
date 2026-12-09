@@ -94,7 +94,7 @@ jobs:
 
       - name: Prepare build artifact
       
-        run: cp app/build/outputs/apk/release/app-release.apk QuranMadinah-v1.0.1-build.apk
+        run: cp app/build/outputs/apk/release/app-release.apk QuranMadinah-v1.0.2-build.apk
         
 
 
@@ -104,13 +104,12 @@ jobs:
         
         with:
         
-          name: QuranMadinah-v1.0.1-build
+          name: QuranMadinah-v1.0.2-build
           
-          path: QuranMadinah-v1.0.1-build.apk
+          path: QuranMadinah-v1.0.2-build.apk
           
           retention-days: 7
           
-
 
 
 

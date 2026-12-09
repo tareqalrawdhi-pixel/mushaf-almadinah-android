@@ -101,7 +101,7 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private const val RELEASES_URL = "https://github.com/tareqalrawdhi-pixel/mushaf-almadinah-android/releases/latest/download/MushafAlMadinah-v1.0.1-release.apk"
+private const val RELEASES_URL = "https://github.com/tareqalrawdhi-pixel/mushaf-almadinah-android/releases/latest/download/MushafAlMadinah-v1.0.2-release.apk"
 private const val QURAN_COMPLEX_SOURCE_URL = "https://qurancomplex.gov.sa/"
 private const val JALALAYN_SOURCE_URL = "https://quranpedia.net/book/14637"
 private const val SIRAJ_SOURCE_URL = "https://tafsir.net/authors/4088"
@@ -839,16 +839,13 @@ fun NearbySyncAndSettingsScreen(
                                         Toast.makeText(context, "جارٍ البحث عن تحديثات...", Toast.LENGTH_SHORT).show()
                                         val result = UpdateChecker.check()
                                         val update = result.update
-                                        if (update == null) {
-                                            Toast.makeText(
-                                                context,
-                                                if (result.checkedSuccessfully) "أنت تستخدم أحدث إصدار متوفر حاليًا" else "تعذر فحص التحديثات",
-                                                Toast.LENGTH_LONG
-                                            ).show()
+                                        if (update == null && !result.checkedSuccessfully) {
+                                            Toast.makeText(context, "تعذر فحص التحديثات", Toast.LENGTH_LONG).show()
                                         } else {
+                                            val available = update ?: return@launch
                                             runCatching {
-                                                Toast.makeText(context, "جارٍ تنزيل ${update.versionName}...", Toast.LENGTH_SHORT).show()
-                                                installSettingsUpdate(context, UpdateChecker.downloadApk(context, update.downloadUrl))
+                                                Toast.makeText(context, "جارٍ تنزيل ${available.versionName}...", Toast.LENGTH_SHORT).show()
+                                                installSettingsUpdate(context, UpdateChecker.downloadApk(context, available.downloadUrl))
                                             }.onFailure {
                                                 Toast.makeText(context, "تعذر تنزيل التحديث: ${it.message ?: "خطأ غير معروف"}", Toast.LENGTH_LONG).show()
                                             }

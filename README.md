@@ -11,7 +11,6 @@
 - دعم الاستماع إلى التلاوات وإدارة الملفات الصوتية محليًا.
 - تذكيرات للقراءة والمراجعة ومزامنة قريبة اختيارية بين الأجهزة المتوافقة.
 - واجهة عربية متجاوبة مع الخطوط العربية المرفقة.
-- زر لفتح موقع مصحف المدينة الرسمي مباشرة من شاشة الإعدادات.
 
 ## المتطلبات
 
@@ -43,8 +42,8 @@ app/build/outputs/apk/
 
 ## موقع المشروع
 
-- الموقع الرسمي: https://mushaf-almadinah-web.vercel.app
-- مستودع الويب: https://github.com/tareqalrawdhi-pixel/mushaf-almadinah-web
+- الموقع الرسمي: https://quran-madinah-site.vercel.app/
+- مستودع الويب: https://github.com/tareqalrawdhi-pixel/quran-madinah-site
 - الإصدارات وملفات APK: https://github.com/tareqalrawdhi-pixel/mushaf-almadinah-android/releases
 
 ## بنية المشروع

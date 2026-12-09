@@ -175,9 +175,13 @@ private fun MushafRootApp(viewModel: MushafViewModel) {
         ) {
             updateCheckStarted = true
             val result = UpdateChecker.check()
-            availableUpdate = result.update
-            if (result.checkedSuccessfully && result.update == null) {
-                snackbarHostState.showSnackbar("أنت تستخدم أحدث إصدار متوفر حاليًا")
+            result.update?.let { update ->
+                val shouldShow = preferences.lastPromptedUpdateVersion != update.versionName ||
+                    preferences.updatePromptSnoozeUntil <= System.currentTimeMillis()
+                if (shouldShow) {
+                    viewModel.markUpdatePromptShown(update.versionName)
+                    availableUpdate = update
+                }
             }
         }
     }
@@ -397,7 +401,10 @@ private fun MushafRootApp(viewModel: MushafViewModel) {
 
         availableUpdate?.let { update ->
             AlertDialog(
-                onDismissRequest = { availableUpdate = null },
+                onDismissRequest = {
+                    viewModel.snoozeUpdatePromptForTwoWeeks()
+                    availableUpdate = null
+                },
                 title = {
                     Text(
                         text = "إصدار جديد متوفر",
@@ -422,12 +429,12 @@ private fun MushafRootApp(viewModel: MushafViewModel) {
                         OutlinedButton(
                             enabled = !isDownloadingUpdate,
                             onClick = {
-                                viewModel.snoozeUpdatePromptForOneDay()
+                                viewModel.snoozeUpdatePromptForThreeDays()
                                 availableUpdate = null
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("لاحقًا — التذكير بعد 24 ساعة")
+                            Text("ذكرني لاحقًا — التذكير بعد 3 أيام")
                         }
                     }
                 },
@@ -454,8 +461,14 @@ private fun MushafRootApp(viewModel: MushafViewModel) {
                     }
                 },
                 dismissButton = {
-                    TextButton(enabled = !isDownloadingUpdate, onClick = { availableUpdate = null }) {
-                        Text("إلغاء")
+                        TextButton(
+                            enabled = !isDownloadingUpdate,
+                            onClick = {
+                                viewModel.snoozeUpdatePromptForTwoWeeks()
+                                availableUpdate = null
+                            }
+                        ) {
+                            Text("إلغاء — عدم التذكير لمدة أسبوعين")
                     }
                 }
             )

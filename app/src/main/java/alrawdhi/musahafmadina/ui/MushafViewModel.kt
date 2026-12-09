@@ -684,10 +684,22 @@ class MushafViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun snoozeUpdatePromptForOneDay() {
+    fun markUpdatePromptShown(versionName: String) {
+        viewModelScope.launch { prefsRepo.markUpdatePromptShown(versionName) }
+    }
+
+    fun snoozeUpdatePromptForTwoWeeks() {
         viewModelScope.launch {
             prefsRepo.setUpdatePromptSnoozeUntil(
-                System.currentTimeMillis() + 24L * 60L * 60L * 1000L
+                System.currentTimeMillis() + 14L * 24L * 60L * 60L * 1000L
+            )
+        }
+    }
+
+    fun snoozeUpdatePromptForThreeDays() {
+        viewModelScope.launch {
+            prefsRepo.setUpdatePromptSnoozeUntil(
+                System.currentTimeMillis() + 3L * 24L * 60L * 60L * 1000L
             )
         }
     }

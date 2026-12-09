@@ -38,7 +38,8 @@ data class UserPreferences(
     val customStorageTreeUri: String = "",
     val downloadWifiOnly: Boolean = false,
     val offlineOnlyPlayback: Boolean = false,
-    val updatePromptSnoozeUntil: Long = 0L
+    val updatePromptSnoozeUntil: Long = 0L,
+    val lastPromptedUpdateVersion: String = ""
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -61,6 +62,7 @@ class PreferencesRepository(private val context: Context) {
         val DOWNLOAD_WIFI_ONLY = booleanPreferencesKey("download_wifi_only")
         val OFFLINE_ONLY_PLAYBACK = booleanPreferencesKey("offline_only_playback")
         val UPDATE_PROMPT_SNOOZE_UNTIL = longPreferencesKey("update_prompt_snooze_until")
+        val LAST_PROMPTED_UPDATE_VERSION = stringPreferencesKey("last_prompted_update_version")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.mushafDataStore.data.map { prefs ->
@@ -90,7 +92,8 @@ class PreferencesRepository(private val context: Context) {
             customStorageTreeUri = prefs[Keys.CUSTOM_STORAGE_TREE_URI] ?: "",
             downloadWifiOnly = prefs[Keys.DOWNLOAD_WIFI_ONLY] ?: false,
             offlineOnlyPlayback = prefs[Keys.OFFLINE_ONLY_PLAYBACK] ?: false,
-            updatePromptSnoozeUntil = prefs[Keys.UPDATE_PROMPT_SNOOZE_UNTIL] ?: 0L
+            updatePromptSnoozeUntil = prefs[Keys.UPDATE_PROMPT_SNOOZE_UNTIL] ?: 0L,
+            lastPromptedUpdateVersion = prefs[Keys.LAST_PROMPTED_UPDATE_VERSION].orEmpty()
         )
     }
 
@@ -165,5 +168,12 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setUpdatePromptSnoozeUntil(epochMillis: Long) {
         context.mushafDataStore.edit { it[Keys.UPDATE_PROMPT_SNOOZE_UNTIL] = epochMillis.coerceAtLeast(0L) }
+    }
+
+    suspend fun markUpdatePromptShown(versionName: String) {
+        context.mushafDataStore.edit {
+            it[Keys.LAST_PROMPTED_UPDATE_VERSION] = versionName
+            it[Keys.UPDATE_PROMPT_SNOOZE_UNTIL] = Long.MAX_VALUE
+        }
     }
 }
