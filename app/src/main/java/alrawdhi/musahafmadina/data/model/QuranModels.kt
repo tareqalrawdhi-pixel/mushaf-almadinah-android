@@ -18,9 +18,9 @@ enum class PageFrameStyle(val arabicLabel: String, val shortLabel: String) {
 }
 
 enum class AudioStorageMode(val arabicLabel: String, val subtitle: String) {
-    INTERNAL("الذاكرة الداخلية", "مجلد التطبيق الآمن داخل الهاتف"),
-    EXTERNAL_APP("التخزين الخارجي / SD", "بطاقة الذاكرة الخارجية إن وُجدت أو ذاكرة الجهاز"),
-    CUSTOM_SAF("مجلد مخصص", "أي مجلد تختاره لحفظ ومشاركة التلاوات بسهولة")
+    INTERNAL("الذاكرة الداخلية في التنزيلات", "مجلد التنزيلات الداخلي الخاص بالتطبيق"),
+    EXTERNAL_APP("الذاكرة الخارجية في التنزيلات", "مجلد التنزيلات على بطاقة الذاكرة الخارجية إن وُجدت"),
+    APP_INTERNAL("ملفات التطبيق الداخلية", "مساحة التطبيق الداخلية الآمنة")
 }
 
 enum class TafsirSource(val arabicTitle: String) {

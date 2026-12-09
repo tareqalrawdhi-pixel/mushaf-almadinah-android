@@ -3,6 +3,8 @@ package alrawdhi.musahafmadina
 import alrawdhi.musahafmadina.data.model.AyahRecord
 import alrawdhi.musahafmadina.data.model.ReadingThemeMode
 import alrawdhi.musahafmadina.data.model.TafsirSource
+import alrawdhi.musahafmadina.data.AvailableUpdate
+import alrawdhi.musahafmadina.data.UpdateChecker
 import alrawdhi.musahafmadina.reminders.ReminderWorker
 import alrawdhi.musahafmadina.ui.MushafViewModel
 import alrawdhi.musahafmadina.ui.screens.AddBookmarkDialog
@@ -17,6 +19,7 @@ import alrawdhi.musahafmadina.ui.screens.ShareAyahBottomSheet
 import alrawdhi.musahafmadina.ui.screens.SplashIntroScreen
 import alrawdhi.musahafmadina.ui.screens.TafsirBottomSheet
 import alrawdhi.musahafmadina.ui.theme.MushafTheme
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
@@ -26,11 +29,20 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +59,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.core.content.FileProvider
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -58,6 +71,14 @@ private object Routes {
     const val BOOKMARKS_NOTES = "bookmarks_notes"
     const val DOWNLOADS = "downloads"
     const val SETTINGS_SYNC = "settings_sync"
+}
+
+private fun installDownloadedApk(context: Context, apk: java.io.File) {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
+    val intent = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(uri, "application/vnd.android.package-archive")
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    context.startActivity(intent)
 }
 
 class MainActivity : ComponentActivity() {
@@ -136,12 +157,28 @@ private fun MushafRootApp(viewModel: MushafViewModel) {
     var showSplash by remember { mutableStateOf(true) }
     var actionSheetAyah by remember { mutableStateOf<AyahRecord?>(null) }
     var bookmarkDialogTarget by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) } // page, surah, ayah
+    var availableUpdate by remember { mutableStateOf<AvailableUpdate?>(null) }
+    var updateCheckStarted by remember { mutableStateOf(false) }
+    var isDownloadingUpdate by remember { mutableStateOf(false) }
 
     LaunchedEffect(toastMessage) {
         val msg = toastMessage
         if (!msg.isNullOrBlank()) {
             snackbarHostState.showSnackbar(msg)
             viewModel.clearToastMessage()
+        }
+    }
+
+    LaunchedEffect(isReady, showSplash, preferences.updatePromptSnoozeUntil) {
+        if (isReady && !showSplash && !updateCheckStarted &&
+            preferences.updatePromptSnoozeUntil <= System.currentTimeMillis()
+        ) {
+            updateCheckStarted = true
+            val result = UpdateChecker.check()
+            availableUpdate = result.update
+            if (result.checkedSuccessfully && result.update == null) {
+                snackbarHostState.showSnackbar("أنت تستخدم أحدث إصدار متوفر حاليًا")
+            }
         }
     }
 
@@ -355,6 +392,72 @@ private fun MushafRootApp(viewModel: MushafViewModel) {
                     viewModel.closeShareSheet()
                 },
                 onDismiss = { viewModel.closeShareSheet() }
+            )
+        }
+
+        availableUpdate?.let { update ->
+            AlertDialog(
+                onDismissRequest = { availableUpdate = null },
+                title = {
+                    Text(
+                        text = "إصدار جديد متوفر",
+                        style = androidx.compose.material3.MaterialTheme.typography.headlineSmall
+                    )
+                },
+                text = {
+                    Column {
+                        Text("يتوفر إصدار أحدث من مصحف المدينة المنورة:")
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "${update.releaseName} • الإصدار ${update.versionName}",
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            if (isDownloadingUpdate) "جارٍ تنزيل التحديث وحفظه، ثم فتح مثبت الحزم..."
+                            else "سيتم تنزيل التحديث وحفظه داخل التطبيق، ثم فتح مثبت الحزم مباشرة."
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedButton(
+                            enabled = !isDownloadingUpdate,
+                            onClick = {
+                                viewModel.snoozeUpdatePromptForOneDay()
+                                availableUpdate = null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("لاحقًا — التذكير بعد 24 ساعة")
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = !isDownloadingUpdate,
+                        onClick = {
+                            isDownloadingUpdate = true
+                            scope.launch {
+                                runCatching {
+                                    val apk = UpdateChecker.downloadApk(context, update.downloadUrl)
+                                    installDownloadedApk(context, apk)
+                                    availableUpdate = null
+                                }.onFailure {
+                                    snackbarHostState.showSnackbar(
+                                        "تعذر تنزيل التحديث: ${it.message ?: "خطأ غير معروف"}"
+                                    )
+                                }
+                                isDownloadingUpdate = false
+                            }
+                        }
+                    ) {
+                        Text(if (isDownloadingUpdate) "جارٍ التنزيل..." else "تنزيل وتثبيت")
+                    }
+                },
+                dismissButton = {
+                    TextButton(enabled = !isDownloadingUpdate, onClick = { availableUpdate = null }) {
+                        Text("إلغاء")
+                    }
+                }
             )
         }
     }

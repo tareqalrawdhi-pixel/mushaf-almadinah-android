@@ -684,12 +684,18 @@ class MushafViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun snoozeUpdatePromptForOneDay() {
+        viewModelScope.launch {
+            prefsRepo.setUpdatePromptSnoozeUntil(
+                System.currentTimeMillis() + 24L * 60L * 60L * 1000L
+            )
+        }
+    }
+
     fun selectAudioStorageLocation(mode: AudioStorageMode, customTreeUri: String = "") {
         viewModelScope.launch {
             val prefs = preferences.value
-            val effectiveUri = if (mode == AudioStorageMode.CUSTOM_SAF) {
-                customTreeUri.ifBlank { prefs.customStorageTreeUri }
-            } else ""
+            val effectiveUri = if (mode == AudioStorageMode.APP_INTERNAL) "" else customTreeUri
             prefsRepo.setAudioStorageLocation(mode, effectiveUri)
             _storageStatsRefreshTrigger.update { it + 1 }
             _syncToastMessage.value = "تم تعيين مسار الحفظ: ${mode.arabicLabel}"
@@ -700,13 +706,7 @@ class MushafViewModel(application: Application) : AndroidViewModel(application) 
         if (_migrationProgress.value.isMigrating) return
         viewModelScope.launch {
             val prefs = preferences.value
-            val finalTargetUri = if (targetMode == AudioStorageMode.CUSTOM_SAF) {
-                targetTreeUri.ifBlank { prefs.customStorageTreeUri }
-            } else ""
-            if (targetMode == AudioStorageMode.CUSTOM_SAF && finalTargetUri.isBlank()) {
-                _syncToastMessage.value = "يرجى اختيار المجلد المخصص أولاً"
-                return@launch
-            }
+            val finalTargetUri = if (targetMode == AudioStorageMode.APP_INTERNAL) "" else targetTreeUri
             _migrationProgress.value = AudioMigrationProgress(
                 isMigrating = true,
                 movedCount = 0,

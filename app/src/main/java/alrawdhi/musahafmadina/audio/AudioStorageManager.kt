@@ -66,7 +66,7 @@ class AudioStorageManager(private val context: Context) {
     }
 
     fun getExternalAppBaseDir(): File? {
-        val dirs = context.getExternalFilesDirs(null).filterNotNull()
+        val dirs = context.getExternalFilesDirs(Environment.DIRECTORY_DOWNLOADS).filterNotNull()
         val removableSd = dirs.drop(1).firstOrNull { dir ->
             runCatching { Environment.getExternalStorageState(dir) == Environment.MEDIA_MOUNTED }.getOrDefault(false)
         }
@@ -84,9 +84,11 @@ class AudioStorageManager(private val context: Context) {
 
     fun getFileAudioRoot(mode: AudioStorageMode): File? {
         return when (mode) {
-            AudioStorageMode.INTERNAL -> File(context.filesDir, "audio")
-            AudioStorageMode.EXTERNAL_APP -> getExternalAppBaseDir()?.let { File(it, "audio") }
-            AudioStorageMode.CUSTOM_SAF -> null
+            AudioStorageMode.INTERNAL -> context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                ?.let { File(it, "MushafAlMadinahAudio") }
+            AudioStorageMode.EXTERNAL_APP -> getExternalAppBaseDir()
+                ?.let { File(it, "MushafAlMadinahAudio") }
+            AudioStorageMode.APP_INTERNAL -> File(context.filesDir, "audio")
         }
     }
 
@@ -99,13 +101,13 @@ class AudioStorageManager(private val context: Context) {
     fun getStatsForMode(mode: AudioStorageMode, customTreeUri: String): StorageLocationStats {
         return when (mode) {
             AudioStorageMode.INTERNAL -> {
-                val root = File(context.filesDir, "audio")
-                val avail = safeAvailableBytes(context.filesDir)
-                val used = computeDirectorySize(root)
+                val root = getFileAudioRoot(mode)
+                val avail = safeAvailableBytes(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir)
+                val used = root?.let { computeDirectorySize(it) } ?: 0L
                 StorageLocationStats(
                     mode = mode,
                     isAvailable = true,
-                    pathLabel = "الذاكرة الداخلية للتطبيق",
+                    pathLabel = "التنزيلات الداخلية للتطبيق",
                     availableBytes = avail,
                     usedAudioBytes = used
                 )
@@ -122,24 +124,19 @@ class AudioStorageManager(private val context: Context) {
                 StorageLocationStats(
                     mode = mode,
                     isAvailable = base != null,
-                    pathLabel = label,
+                    pathLabel = "التنزيلات الخارجية (SD)".takeIf { removable } ?: "التنزيلات على التخزين الخارجي",
                     availableBytes = if (base != null) safeAvailableBytes(base) else 0L,
                     usedAudioBytes = if (root != null) computeDirectorySize(root) else 0L
                 )
             }
-            AudioStorageMode.CUSTOM_SAF -> {
-                val tree = customTreeUri.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }
-                val valid = tree != null && hasPersistableAccess(tree)
+            AudioStorageMode.APP_INTERNAL -> {
+                val root = getFileAudioRoot(mode)
                 StorageLocationStats(
                     mode = mode,
-                    isAvailable = valid,
-                    pathLabel = if (valid) {
-                        tree?.lastPathSegment?.substringAfter(':') ?: "مجلد مخصص مختار"
-                    } else {
-                        "لم يتم اختيار مجلد مخصص بعد"
-                    },
-                    availableBytes = 0L,
-                    usedAudioBytes = 0L
+                    isAvailable = root != null,
+                    pathLabel = "ملفات التطبيق الداخلية",
+                    availableBytes = safeAvailableBytes(context.filesDir),
+                    usedAudioBytes = root?.let { computeDirectorySize(it) } ?: 0L
                 )
             }
         }
@@ -187,14 +184,9 @@ class AudioStorageManager(private val context: Context) {
         ayah: Int
     ): Uri? {
         return when (mode) {
-            AudioStorageMode.INTERNAL, AudioStorageMode.EXTERNAL_APP -> {
+            AudioStorageMode.INTERNAL, AudioStorageMode.EXTERNAL_APP, AudioStorageMode.APP_INTERNAL -> {
                 val f = resolveLocalFile(mode, reciterId, surah, ayah)
                 if (f != null && f.exists() && f.length() > 512) Uri.fromFile(f) else null
-            }
-            AudioStorageMode.CUSTOM_SAF -> {
-                if (customTreeUri.isBlank()) return null
-                val tree = Uri.parse(customTreeUri)
-                findSafAudioFileUri(tree, reciterId, surah, ayah)
             }
         }
     }
@@ -216,10 +208,13 @@ class AudioStorageManager(private val context: Context) {
                 if (target.exists()) target.delete()
                 tmp.renameTo(target)
             }
-            AudioStorageMode.CUSTOM_SAF -> {
-                if (customTreeUri.isBlank()) return@withContext false
-                val tree = Uri.parse(customTreeUri)
-                writeSafAudioFile(tree, reciterId, surah, ayah, bytes)
+            AudioStorageMode.APP_INTERNAL -> {
+                val target = resolveLocalFile(mode, reciterId, surah, ayah) ?: return@withContext false
+                target.parentFile?.mkdirs()
+                val tmp = File(target.parentFile, "${target.name}.tmp")
+                tmp.writeBytes(bytes)
+                if (target.exists()) target.delete()
+                tmp.renameTo(target)
             }
         }
     }
@@ -269,7 +264,7 @@ class AudioStorageManager(private val context: Context) {
             }
         }
         // Remove from SAF if configured
-        if (mode == AudioStorageMode.CUSTOM_SAF && customTreeUri.isNotBlank()) {
+        if (mode == AudioStorageMode.APP_INTERNAL && customTreeUri.isNotBlank()) {
             runCatching {
                 val tree = Uri.parse(customTreeUri)
                 val surahDir = findExistingSafSubDir(tree, listOf("MushafMadinahAudio", reciterId, String.format(Locale.US, "%03d", surah)))
@@ -291,7 +286,7 @@ class AudioStorageManager(private val context: Context) {
                 File(root, reciterId).deleteRecursively()
             }
         }
-        if (mode == AudioStorageMode.CUSTOM_SAF && customTreeUri.isNotBlank()) {
+        if (mode == AudioStorageMode.APP_INTERNAL && customTreeUri.isNotBlank()) {
             runCatching {
                 val tree = Uri.parse(customTreeUri)
                 val recDir = findExistingSafSubDir(tree, listOf("MushafMadinahAudio", reciterId))
@@ -347,9 +342,9 @@ class AudioStorageManager(private val context: Context) {
             }
         }
 
-        // Collect from SAF source if moving away from CUSTOM_SAF
-        if (fromMode == AudioStorageMode.CUSTOM_SAF && fromTreeUri.isNotBlank() &&
-            (toMode != AudioStorageMode.CUSTOM_SAF || fromTreeUri != toTreeUri)
+        // Collect from SAF source if moving away from APP_INTERNAL
+        if (fromMode == AudioStorageMode.APP_INTERNAL && fromTreeUri.isNotBlank() &&
+            (toMode != AudioStorageMode.APP_INTERNAL || fromTreeUri != toTreeUri)
         ) {
             val tree = Uri.parse(fromTreeUri)
             val appRoot = findExistingSafSubDir(tree, listOf("MushafMadinahAudio"))
@@ -375,13 +370,29 @@ class AudioStorageManager(private val context: Context) {
             }
         }
 
-        val total = items.size
+        // The same ayah can exist in both legacy roots. Migrate each logical file once.
+        val uniqueItems = items.distinctBy { Triple(it.reciterId, it.surah, it.ayah) }
+        val total = uniqueItems.size
         if (total == 0) return@withContext 0
         var moved = 0
-        items.forEachIndexed { idx, ref ->
+        uniqueItems.forEachIndexed { idx, ref ->
             val bytes = ref.readBytes()
             if (bytes != null && bytes.size > 512) {
-                val ok = saveAyahAudio(toMode, toTreeUri, ref.reciterId, ref.surah, ref.ayah, bytes)
+                val alreadyInTarget = isAyahDownloaded(
+                    toMode,
+                    toTreeUri,
+                    ref.reciterId,
+                    ref.surah,
+                    ref.ayah
+                )
+                val ok = alreadyInTarget || saveAyahAudio(
+                    toMode,
+                    toTreeUri,
+                    ref.reciterId,
+                    ref.surah,
+                    ref.ayah,
+                    bytes
+                )
                 if (ok) {
                     moved++
                     runCatching { ref.deleteSource() }

@@ -1168,9 +1168,9 @@ fun StorageLocationAndMigrationBottomSheet(
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
             }
-            pendingMode = AudioStorageMode.CUSTOM_SAF
-            pendingTreeUri = uri.toString()
-            onSelectMode(AudioStorageMode.CUSTOM_SAF, uri.toString())
+            pendingMode = AudioStorageMode.APP_INTERNAL
+            pendingTreeUri = ""
+            onSelectMode(AudioStorageMode.APP_INTERNAL, "")
         }
     }
 
@@ -1203,17 +1203,13 @@ fun StorageLocationAndMigrationBottomSheet(
                 val isEnabled = when (mode) {
                     AudioStorageMode.INTERNAL -> true
                     AudioStorageMode.EXTERNAL_APP -> stats?.isAvailable ?: true
-                    AudioStorageMode.CUSTOM_SAF -> true
+                    AudioStorageMode.APP_INTERNAL -> true
                 }
                 Surface(
                     onClick = {
                         if (!isEnabled) return@Surface
-                        if (mode == AudioStorageMode.CUSTOM_SAF && pendingTreeUri.isBlank()) {
-                            folderPicker.launch(null)
-                        } else {
-                            pendingMode = mode
-                            onSelectMode(mode, pendingTreeUri)
-                        }
+                        pendingMode = mode
+                        onSelectMode(mode, if (mode == AudioStorageMode.APP_INTERNAL) "" else pendingTreeUri)
                     },
                     shape = RoundedCornerShape(14.dp),
                     color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
@@ -1233,12 +1229,8 @@ fun StorageLocationAndMigrationBottomSheet(
                             selected = isSelected,
                             enabled = isEnabled,
                             onClick = {
-                                if (mode == AudioStorageMode.CUSTOM_SAF && pendingTreeUri.isBlank()) {
-                                    folderPicker.launch(null)
-                                } else {
-                                    pendingMode = mode
-                                    onSelectMode(mode, pendingTreeUri)
-                                }
+                                pendingMode = mode
+                                onSelectMode(mode, if (mode == AudioStorageMode.APP_INTERNAL) "" else pendingTreeUri)
                             }
                         )
                         Column(modifier = Modifier.weight(1f)) {
@@ -1276,11 +1268,7 @@ fun StorageLocationAndMigrationBottomSheet(
                                 )
                             }
                         }
-                        if (mode == AudioStorageMode.CUSTOM_SAF) {
-                            OutlinedButton(onClick = { folderPicker.launch(null) }) {
-                                Text("اختيار")
-                            }
-                        }
+
                     }
                 }
             }
@@ -1303,11 +1291,7 @@ fun StorageLocationAndMigrationBottomSheet(
             } else {
                 Button(
                     onClick = {
-                        if (pendingMode == AudioStorageMode.CUSTOM_SAF && pendingTreeUri.isBlank()) {
-                            folderPicker.launch(null)
-                        } else {
-                            onMigrateTo(pendingMode, pendingTreeUri)
-                        }
+                        onMigrateTo(pendingMode, if (pendingMode == AudioStorageMode.APP_INTERNAL) "" else pendingTreeUri)
                     },
                     modifier = Modifier
                         .fillMaxWidth()

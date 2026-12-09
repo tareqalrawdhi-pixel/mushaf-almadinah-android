@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -36,7 +37,8 @@ data class UserPreferences(
     val audioStorageMode: AudioStorageMode = AudioStorageMode.INTERNAL,
     val customStorageTreeUri: String = "",
     val downloadWifiOnly: Boolean = false,
-    val offlineOnlyPlayback: Boolean = false
+    val offlineOnlyPlayback: Boolean = false,
+    val updatePromptSnoozeUntil: Long = 0L
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -58,6 +60,7 @@ class PreferencesRepository(private val context: Context) {
         val CUSTOM_STORAGE_TREE_URI = stringPreferencesKey("custom_storage_tree_uri")
         val DOWNLOAD_WIFI_ONLY = booleanPreferencesKey("download_wifi_only")
         val OFFLINE_ONLY_PLAYBACK = booleanPreferencesKey("offline_only_playback")
+        val UPDATE_PROMPT_SNOOZE_UNTIL = longPreferencesKey("update_prompt_snooze_until")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.mushafDataStore.data.map { prefs ->
@@ -82,10 +85,12 @@ class PreferencesRepository(private val context: Context) {
             fridayKahfReminderEnabled = prefs[Keys.FRIDAY_KAHF_ENABLED] ?: false,
             audioStorageMode = prefs[Keys.AUDIO_STORAGE_MODE]?.let { name ->
                 AudioStorageMode.entries.firstOrNull { it.name == name }
+                    ?: if (name == "CUSTOM_SAF") AudioStorageMode.APP_INTERNAL else null
             } ?: AudioStorageMode.INTERNAL,
             customStorageTreeUri = prefs[Keys.CUSTOM_STORAGE_TREE_URI] ?: "",
             downloadWifiOnly = prefs[Keys.DOWNLOAD_WIFI_ONLY] ?: false,
-            offlineOnlyPlayback = prefs[Keys.OFFLINE_ONLY_PLAYBACK] ?: false
+            offlineOnlyPlayback = prefs[Keys.OFFLINE_ONLY_PLAYBACK] ?: false,
+            updatePromptSnoozeUntil = prefs[Keys.UPDATE_PROMPT_SNOOZE_UNTIL] ?: 0L
         )
     }
 
@@ -144,7 +149,7 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setAudioStorageLocation(mode: AudioStorageMode, customTreeUri: String = "") {
         context.mushafDataStore.edit {
             it[Keys.AUDIO_STORAGE_MODE] = mode.name
-            if (mode == AudioStorageMode.CUSTOM_SAF && customTreeUri.isNotBlank()) {
+            if (mode == AudioStorageMode.APP_INTERNAL && customTreeUri.isNotBlank()) {
                 it[Keys.CUSTOM_STORAGE_TREE_URI] = customTreeUri
             }
         }
@@ -156,5 +161,9 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setOfflineOnlyPlayback(offlineOnly: Boolean) {
         context.mushafDataStore.edit { it[Keys.OFFLINE_ONLY_PLAYBACK] = offlineOnly }
+    }
+
+    suspend fun setUpdatePromptSnoozeUntil(epochMillis: Long) {
+        context.mushafDataStore.edit { it[Keys.UPDATE_PROMPT_SNOOZE_UNTIL] = epochMillis.coerceAtLeast(0L) }
     }
 }

@@ -1,6 +1,7 @@
 package alrawdhi.musahafmadina.ui.screens
 
 import alrawdhi.musahafmadina.data.local.UserPreferences
+import alrawdhi.musahafmadina.data.UpdateChecker
 import alrawdhi.musahafmadina.data.model.PageFrameStyle
 import alrawdhi.musahafmadina.data.model.ReadingDisplayMode
 import alrawdhi.musahafmadina.data.model.ReadingThemeMode
@@ -15,6 +16,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -48,6 +50,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.DriveFileMove
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.FolderZip
@@ -92,12 +95,25 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private const val WEB_APP_URL = "https://mushaf-almadinah-web.vercel.app"
+private const val RELEASES_URL = "https://github.com/tareqalrawdhi-pixel/mushaf-almadinah-android/releases/latest/download/MushafAlMadinah-v1.0.1-release.apk"
+private const val QURAN_COMPLEX_SOURCE_URL = "https://qurancomplex.gov.sa/"
+private const val JALALAYN_SOURCE_URL = "https://quranpedia.net/book/14637"
+private const val SIRAJ_SOURCE_URL = "https://tafsir.net/authors/4088"
+
+private fun installSettingsUpdate(context: android.content.Context, apk: java.io.File) {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
+    context.startActivity(
+        Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -769,10 +785,33 @@ fun NearbySyncAndSettingsScreen(
                             accentColor = MaterialTheme.colorScheme.primary
                         ) {
                             Text(
-                                text = "اللهم اغفر لي ولوالدي ولجميع المسلمين",
+                                text = "أهدي هذا العمل إلى جميع المسلمين صدقة جارية\nإلى والدي الحبيب والغالي، أسأل الله له الشفاء العاجل.\nإلى روح والدتي، رحمها الله رحمة واسعة\n\nأسأل الله أن يجعل هذا العمل خالصًا لوجهه الكريم\n\nانشر التطبيق لنتشارك الأجر ولا تجعله يقف عندك.\nأبلغونا عن أي ملاحظات أو تصحيح ليتم تضمينها في الإصدارات القادمة",
                                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AmiriFontFamily),
                                 color = MaterialTheme.colorScheme.primary
                             )
+                            Text(
+                                text = "أهم المميزات",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "قراءة صفحات مصحف المدينة المنورة (604 صفحة)، البحث والفهرس، العلامات والملاحظات، الاستماع للتلاوات مع التشغيل دون اتصال بعد التنزيل، واختيار التفاسير المتوفرة داخل التطبيق.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "المصادر والاعتمادات",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "صور صفحات المصحف من إصدارات مجمع الملك فهد لطباعة المصحف الشريف، وبالأخص مصحف المدينة النبوية. التفسير الميسر من مجمع الملك فهد لطباعة المصحف الشريف، وتفسير الجلالين من جلال الدين المحلي وجلال الدين السيوطي، ومعاني الكلمات من كتاب السراج في غريب القرآن.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            SourceLinkRow(context, "مجمع الملك فهد لطباعة المصحف الشريف", QURAN_COMPLEX_SOURCE_URL)
+                            SourceLinkRow(context, "تفسير الجلالين — Quranpedia", JALALAYN_SOURCE_URL)
+                            SourceLinkRow(context, "السراج في غريب القرآن — تفسير نت", SIRAJ_SOURCE_URL)
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
@@ -796,15 +835,31 @@ fun NearbySyncAndSettingsScreen(
                             Spacer(Modifier.height(8.dp))
                             OutlinedButton(
                                 onClick = {
-                                    runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(WEB_APP_URL)))
+                                    scope.launch {
+                                        Toast.makeText(context, "جارٍ البحث عن تحديثات...", Toast.LENGTH_SHORT).show()
+                                        val result = UpdateChecker.check()
+                                        val update = result.update
+                                        if (update == null) {
+                                            Toast.makeText(
+                                                context,
+                                                if (result.checkedSuccessfully) "أنت تستخدم أحدث إصدار متوفر حاليًا" else "تعذر فحص التحديثات",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        } else {
+                                            runCatching {
+                                                Toast.makeText(context, "جارٍ تنزيل ${update.versionName}...", Toast.LENGTH_SHORT).show()
+                                                installSettingsUpdate(context, UpdateChecker.downloadApk(context, update.downloadUrl))
+                                            }.onFailure {
+                                                Toast.makeText(context, "تعذر تنزيل التحديث: ${it.message ?: "خطأ غير معروف"}", Toast.LENGTH_LONG).show()
+                                            }
+                                        }
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("فتح موقع مصحف المدينة")
+                                Text("البحث عن تحديثات")
                             }
                         }
                     }
@@ -886,6 +941,28 @@ private fun SettingsSwitchRow(
             onCheckedChange = onCheckedChange,
             modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier
         )
+    }
+}
+
+@Composable
+private fun SourceLinkRow(context: android.content.Context, label: String, url: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            }
+            .padding(vertical = 2.dp)
+    ) {
+        Icon(
+            Icons.Rounded.Public,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
     }
 }
 

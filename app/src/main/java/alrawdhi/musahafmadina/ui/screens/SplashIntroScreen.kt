@@ -186,7 +186,7 @@ fun SplashIntroScreen(
 
                 // Core Capabilities Line
                 Text(
-                    text = "قراءة ، سماع ، تفسير ، معاني الكلمات ، مزامنة القراءة مع الأجهزة المجاورة",
+                    text = "قراءة ، سماع ، تفسير ، معاني الكلمات",
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontWeight = FontWeight.Medium,
                         lineHeight = 28.sp,

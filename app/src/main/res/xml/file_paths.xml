@@ -3,4 +3,5 @@
     <cache-path name="shared_cards" path="shared_cards/" />
     <cache-path name="shared_audio" path="shared_audio/" />
     <files-path name="sync_exports" path="sync_exports/" />
+    <files-path name="updates" path="updates/" />
 </paths>

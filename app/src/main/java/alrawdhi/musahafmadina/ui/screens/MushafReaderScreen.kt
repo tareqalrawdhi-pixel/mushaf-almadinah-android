@@ -110,7 +110,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -184,8 +183,6 @@ fun MushafReaderScreen(
 
     var showDivisionHint by remember { mutableStateOf(false) }
     var visibleDivisionText by remember { mutableStateOf<String?>(null) }
-    var lastAnnouncedPage by remember { mutableIntStateOf(currentPage) }
-    var lastAnnouncedAudioAyah by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
     // Auto-turn page when recitation moves to another page
     LaunchedEffect(playbackState.isPlaying, playbackState.currentPage) {
@@ -195,37 +192,15 @@ fun MushafReaderScreen(
     }
 
     // Silent reading: show floating milestone ONLY on pages that start/contain a new division
-    LaunchedEffect(currentPage, activeMeta.page, activeMeta.ayahs, playbackState.isPlaying) {
-        if (activeMeta.page == currentPage && activeMeta.ayahs.isNotEmpty() && currentPage != lastAnnouncedPage) {
-            lastAnnouncedPage = currentPage
-            if (!playbackState.isPlaying) {
-                val milestone = activeMeta.divisionMilestoneLabel
-                if (milestone != null) {
-                    visibleDivisionText = milestone
-                    showDivisionHint = true
-                    delay(2000)
-                    showDivisionHint = false
-                } else {
-                    showDivisionHint = false
-                }
-            }
-        }
-    }
-
-    // Audio playback: show floating milestone at the exact ayah that starts the division
-    LaunchedEffect(playbackState.isPlaying, playbackState.currentSurah, playbackState.currentAyah) {
-        if (!playbackState.isPlaying) {
-            lastAnnouncedAudioAyah = null
-            return@LaunchedEffect
-        }
-        val key = playbackState.currentSurah to playbackState.currentAyah
-        if (key != lastAnnouncedAudioAyah) {
-            lastAnnouncedAudioAyah = key
-            val milestone = viewModel.getMilestoneLabelForAyah(key.first, key.second)
+    LaunchedEffect(currentPage, activeMeta.page, activeMeta.ayahs) {
+        if (activeMeta.page == currentPage && activeMeta.ayahs.isNotEmpty()) {
+            val milestone = activeMeta.divisionMilestoneLabel
             if (milestone != null) {
                 visibleDivisionText = milestone
                 showDivisionHint = true
                 delay(2000)
+                showDivisionHint = false
+            } else {
                 showDivisionHint = false
             }
         }
@@ -323,7 +298,7 @@ fun MushafReaderScreen(
             enter = fadeIn(animationSpec = tween(200)) + scaleIn(initialScale = 0.94f, animationSpec = tween(200)),
             exit = fadeOut(animationSpec = tween(280)) + scaleOut(targetScale = 0.96f, animationSpec = tween(280)),
             modifier = Modifier
-                .align(BiasAlignment(horizontalBias = 0f, verticalBias = 0.36f))
+                .align(BiasAlignment(horizontalBias = 0f, verticalBias = 0.55f))
                 .padding(horizontal = 24.dp)
         ) {
             MushafDivisionFloatingPill(milestoneText = visibleDivisionText.orEmpty())
@@ -1057,6 +1032,8 @@ private fun MushafPageCanvas(
     onLongPressAyah: (AyahRecord) -> Unit
 ) {
     val tokens = LocalMushafTokens.current
+    // Landscape intentionally has no frame so the page can use the full width.
+    val effectiveFrameStyle = if (isLandscape) PageFrameStyle.NONE else preferences.pageFrameStyle
     val pageMeta by produceState(initialValue = PageMetadataUi(page = pageNumber), key1 = pageNumber) {
         value = viewModel.loadPageMetadata(pageNumber)
     }
@@ -1102,7 +1079,7 @@ private fun MushafPageCanvas(
         if (!isLandscape) {
             // Portrait: Maximize width edge-to-edge while keeping page strictly between status bar and navigation buttons
             MushafPageFramedContainer(
-                frameStyle = preferences.pageFrameStyle,
+                frameStyle = effectiveFrameStyle,
                 pageNumber = pageNumber,
                 pageBounds = pageMeta.bounds,
                 modifier = Modifier
@@ -1143,7 +1120,7 @@ private fun MushafPageCanvas(
             }
 
             MushafPageFramedContainer(
-                frameStyle = preferences.pageFrameStyle,
+                frameStyle = effectiveFrameStyle,
                 pageNumber = pageNumber,
                 pageBounds = pageMeta.bounds,
                 modifier = Modifier
@@ -1176,17 +1153,17 @@ private fun MushafPageCanvas(
     } else {
         // Flexible Text Mode (Uses exact unmodified official Uthmanic text with adjustable font size)
         val scrollState = rememberScrollState()
-        val flexHorizontalPad = if (preferences.pageFrameStyle == PageFrameStyle.NONE) 20.dp else 8.dp
-        val flexVerticalPad = if (preferences.pageFrameStyle == PageFrameStyle.NONE) 22.dp else 10.dp
+        val flexHorizontalPad = if (!isLandscape && effectiveFrameStyle == PageFrameStyle.NONE) 20.dp else 8.dp
+        val flexVerticalPad = if (!isLandscape && effectiveFrameStyle == PageFrameStyle.NONE) 22.dp else 10.dp
         MushafPageFramedContainer(
-            frameStyle = preferences.pageFrameStyle,
+            frameStyle = effectiveFrameStyle,
             modifier = Modifier
                 .fillMaxSize()
                 .background(tokens.pageBackground)
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            if (preferences.pageFrameStyle == PageFrameStyle.NONE) {
+            if (!isLandscape && effectiveFrameStyle == PageFrameStyle.NONE) {
                 MushafPageOrnamentalFrame()
             }
             Column(
@@ -1576,11 +1553,8 @@ private fun SurahAudioPickerDialog(
 @Composable
 private fun MushafDivisionFloatingPill(milestoneText: String) {
     val tokens = LocalMushafTokens.current
-    val softBackdrop = if (tokens.isDark) {
-        Color(0xFF132219).copy(alpha = 0.72f)
-    } else {
-        tokens.highlightFill.copy(alpha = 0.88f)
-    }
+    // Dark emerald background matching the player icon, with white text.
+    val softBackdrop = Color(0xFF0C4330).copy(alpha = 0.96f)
 
     Box(
         modifier = Modifier
@@ -1606,11 +1580,9 @@ private fun MushafDivisionFloatingPill(milestoneText: String) {
                 fontSize = 19.sp,
                 fontWeight = FontWeight.Bold
             ),
-            color = if (tokens.isDark) tokens.frameGold else MaterialTheme.colorScheme.primary,
+            color = Color.White,
             maxLines = 1
         )
     }
 }
-
-
 
