@@ -5,6 +5,8 @@ import alrawdhi.musahafmadina.data.model.ReadingThemeMode
 import alrawdhi.musahafmadina.data.model.TafsirSource
 import alrawdhi.musahafmadina.data.AvailableUpdate
 import alrawdhi.musahafmadina.data.UpdateChecker
+import alrawdhi.musahafmadina.data.UpdateDownloadManager
+import alrawdhi.musahafmadina.data.UpdateDownloadProgress
 import alrawdhi.musahafmadina.reminders.ReminderWorker
 import alrawdhi.musahafmadina.ui.MushafViewModel
 import alrawdhi.musahafmadina.ui.screens.AddBookmarkDialog
@@ -22,6 +24,7 @@ import alrawdhi.musahafmadina.ui.theme.MushafTheme
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color as AndroidColor
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -38,6 +41,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -59,11 +63,12 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.core.content.FileProvider
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private object Routes {
     const val READER = "reader"
@@ -73,8 +78,7 @@ private object Routes {
     const val SETTINGS_SYNC = "settings_sync"
 }
 
-private fun installDownloadedApk(context: Context, apk: java.io.File) {
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
+private fun installDownloadedApk(context: Context, uri: Uri) {
     val intent = Intent(Intent.ACTION_VIEW)
         .setDataAndType(uri, "application/vnd.android.package-archive")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -160,6 +164,7 @@ private fun MushafRootApp(viewModel: MushafViewModel) {
     var availableUpdate by remember { mutableStateOf<AvailableUpdate?>(null) }
     var updateCheckStarted by remember { mutableStateOf(false) }
     var isDownloadingUpdate by remember { mutableStateOf(false) }
+    var updateProgress by remember { mutableStateOf<UpdateDownloadProgress?>(null) }
 
     LaunchedEffect(toastMessage) {
         val msg = toastMessage
@@ -425,6 +430,18 @@ private fun MushafRootApp(viewModel: MushafViewModel) {
                             if (isDownloadingUpdate) "جارٍ تنزيل التحديث وحفظه، ثم فتح مثبت الحزم..."
                             else "سيتم تنزيل التحديث وحفظه داخل التطبيق، ثم فتح مثبت الحزم مباشرة."
                         )
+                        updateProgress?.let { progress ->
+                            Spacer(Modifier.height(10.dp))
+                            LinearProgressIndicator(
+                                progress = { progress.percent / 100f },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "${progress.percent}% · ${UpdateDownloadManager.formatBytes(progress.downloadedBytes)} / ${UpdateDownloadManager.formatBytes(progress.totalBytes)}",
+                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall
+                            )
+                        }
                         Spacer(Modifier.height(10.dp))
                         OutlinedButton(
                             enabled = !isDownloadingUpdate,
@@ -443,10 +460,17 @@ private fun MushafRootApp(viewModel: MushafViewModel) {
                         enabled = !isDownloadingUpdate,
                         onClick = {
                             isDownloadingUpdate = true
+                            updateProgress = null
                             scope.launch {
                                 runCatching {
-                                    val apk = UpdateChecker.downloadApk(context, update.downloadUrl)
-                                    installDownloadedApk(context, apk)
+                                    val uri = UpdateDownloadManager.download(
+                                        context = context,
+                                        url = update.downloadUrl,
+                                        versionName = update.versionName
+                                    ) { progress ->
+                                        withContext(Dispatchers.Main) { updateProgress = progress }
+                                    }
+                                    installDownloadedApk(context, uri)
                                     availableUpdate = null
                                 }.onFailure {
                                     snackbarHostState.showSnackbar(

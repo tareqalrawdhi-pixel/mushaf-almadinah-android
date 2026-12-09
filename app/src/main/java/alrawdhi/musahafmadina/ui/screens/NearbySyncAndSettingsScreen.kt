@@ -1,7 +1,10 @@
 package alrawdhi.musahafmadina.ui.screens
 
 import alrawdhi.musahafmadina.data.local.UserPreferences
+import alrawdhi.musahafmadina.data.AvailableUpdate
 import alrawdhi.musahafmadina.data.UpdateChecker
+import alrawdhi.musahafmadina.data.UpdateDownloadManager
+import alrawdhi.musahafmadina.data.UpdateDownloadProgress
 import alrawdhi.musahafmadina.data.model.PageFrameStyle
 import alrawdhi.musahafmadina.data.model.ReadingDisplayMode
 import alrawdhi.musahafmadina.data.model.ReadingThemeMode
@@ -63,6 +66,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -95,9 +99,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -106,8 +111,7 @@ private const val QURAN_COMPLEX_SOURCE_URL = "https://qurancomplex.gov.sa/"
 private const val JALALAYN_SOURCE_URL = "https://quranpedia.net/book/14637"
 private const val SIRAJ_SOURCE_URL = "https://tafsir.net/authors/4088"
 
-private fun installSettingsUpdate(context: android.content.Context, apk: java.io.File) {
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
+private fun installSettingsUpdate(context: android.content.Context, uri: Uri) {
     context.startActivity(
         Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, "application/vnd.android.package-archive")
@@ -135,6 +139,9 @@ fun NearbySyncAndSettingsScreen(
     var showStorageSheet by remember { mutableStateOf(false) }
     var showAllRecitersSheet by remember { mutableStateOf(false) }
     var pendingNearbyCallback by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var settingsAvailableUpdate by remember { mutableStateOf<AvailableUpdate?>(null) }
+    var settingsDownloadProgress by remember { mutableStateOf<UpdateDownloadProgress?>(null) }
+    var settingsDownloading by remember { mutableStateOf(false) }
 
     val nearbyPermissions = remember {
         buildList {
@@ -841,14 +848,8 @@ fun NearbySyncAndSettingsScreen(
                                         val update = result.update
                                         if (update == null && !result.checkedSuccessfully) {
                                             Toast.makeText(context, "تعذر فحص التحديثات", Toast.LENGTH_LONG).show()
-                                        } else {
-                                            val available = update ?: return@launch
-                                            runCatching {
-                                                Toast.makeText(context, "جارٍ تنزيل ${available.versionName}...", Toast.LENGTH_SHORT).show()
-                                                installSettingsUpdate(context, UpdateChecker.downloadApk(context, available.downloadUrl))
-                                            }.onFailure {
-                                                Toast.makeText(context, "تعذر تنزيل التحديث: ${it.message ?: "خطأ غير معروف"}", Toast.LENGTH_LONG).show()
-                                            }
+                                        } else if (update != null) {
+                                            settingsAvailableUpdate = update
                                         }
                                     }
                                 },
@@ -893,6 +894,61 @@ fun NearbySyncAndSettingsScreen(
             },
             onDeleteReciter = { recId -> viewModel.deleteAllDownloadsForReciter(recId) },
             onDismiss = { showAllRecitersSheet = false }
+        )
+    }
+
+    settingsAvailableUpdate?.let { update ->
+        AlertDialog(
+            onDismissRequest = { if (!settingsDownloading) settingsAvailableUpdate = null },
+            title = { Text("إصدار جديد متوفر") },
+            text = {
+                Column {
+                    Text("يتوفر الإصدار ${update.versionName} من مصحف المدينة المنورة.")
+                    settingsDownloadProgress?.let { progress ->
+                        Spacer(Modifier.height(12.dp))
+                        LinearProgressIndicator(
+                            progress = { progress.percent / 100f },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text("${progress.percent}% · ${UpdateDownloadManager.formatBytes(progress.downloadedBytes)} / ${UpdateDownloadManager.formatBytes(progress.totalBytes)}")
+                    }
+                    if (settingsDownloading) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("يمكنك إغلاق هذه النافذة وسيستمر التنزيل في الخلفية.")
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !settingsDownloading,
+                    onClick = {
+                        settingsDownloading = true
+                        settingsDownloadProgress = null
+                        scope.launch {
+                            runCatching {
+                                val uri = UpdateDownloadManager.download(
+                                    context,
+                                    update.downloadUrl,
+                                    update.versionName
+                                ) { progress ->
+                                    withContext(Dispatchers.Main) { settingsDownloadProgress = progress }
+                                }
+                                installSettingsUpdate(context, uri)
+                                settingsAvailableUpdate = null
+                            }.onFailure {
+                                Toast.makeText(context, "تعذر تنزيل التحديث: ${it.message ?: "خطأ غير معروف"}", Toast.LENGTH_LONG).show()
+                            }
+                            settingsDownloading = false
+                        }
+                    }
+                ) { Text(if (settingsDownloading) "جارٍ التنزيل..." else "تحديث الآن") }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { settingsAvailableUpdate = null }, enabled = !settingsDownloading) {
+                    Text("متابعة في الخلفية")
+                }
+            }
         )
     }
 }
