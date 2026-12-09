@@ -106,7 +106,7 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private const val RELEASES_URL = "https://github.com/tareqalrawdhi-pixel/mushaf-almadinah-android/releases/latest/download/MushafAlMadinah-v1.0.2-release.apk"
+private const val RELEASES_URL = "https://github.com/tareqalrawdhi-pixel/mushaf-almadinah-android/releases/latest/download/MushafAlMadinah-v1.0.3-release.apk"
 private const val QURAN_COMPLEX_SOURCE_URL = "https://qurancomplex.gov.sa/"
 private const val JALALAYN_SOURCE_URL = "https://quranpedia.net/book/14637"
 private const val SIRAJ_SOURCE_URL = "https://tafsir.net/authors/4088"

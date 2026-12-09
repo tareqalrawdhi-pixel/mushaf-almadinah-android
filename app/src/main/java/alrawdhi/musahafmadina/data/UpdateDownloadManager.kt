@@ -20,7 +20,6 @@ object UpdateDownloadManager {
     private const val PREFS = "mushaf_update_download"
     private const val KEY_ID = "download_id"
     private const val KEY_URL = "download_url"
-    private const val FILE_NAME = "MushafAlMadinah-update.apk"
 
     private fun manager(context: Context): DownloadManager =
         context.getSystemService(DownloadManager::class.java)
@@ -36,8 +35,13 @@ object UpdateDownloadManager {
         var id = prefs.getLong(KEY_ID, -1L)
         val savedUrl = prefs.getString(KEY_URL, null)
 
-        if (id < 0L || savedUrl != url || !hasActiveOrCompletedDownload(dm, id)) {
+        // Android's DownloadManager owns the transfer, so it continues while the app is
+        // backgrounded or its process is stopped and resumes partial content after a
+        // temporary network interruption. Only a failed, stale, or different download
+        // is replaced; paused/running/completed downloads are deliberately reused.
+        if (id < 0L || savedUrl != url || !hasReusableDownload(dm, id)) {
             if (id >= 0L) runCatching { dm.remove(id) }
+            val fileName = "MushafAlMadinah-v${versionName}-update.apk"
             val request = DownloadManager.Request(Uri.parse(url))
                 .setTitle("تحديث مصحف المدينة المنورة")
                 .setDescription("تنزيل الإصدار $versionName")
@@ -45,7 +49,8 @@ object UpdateDownloadManager {
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(true)
-                .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, FILE_NAME)
+                .setVisibleInDownloadsUi(true)
+                .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName)
             id = dm.enqueue(request)
             prefs.edit().putLong(KEY_ID, id).putString(KEY_URL, url).apply()
         }
@@ -63,16 +68,20 @@ object UpdateDownloadManager {
                     finished = true
                 }
                 DownloadManager.STATUS_FAILED -> error("تعذر تنزيل التحديث (${state.reason})")
-                DownloadManager.STATUS_PAUSED -> delay(1200L)
-                else -> delay(500L)
+                DownloadManager.STATUS_PAUSED -> delay(1000L)
+                else -> delay(400L)
             }
         }
         return@withContext completedUri ?: error("تعذر الوصول إلى ملف التحديث")
     }
 
-    private fun hasActiveOrCompletedDownload(dm: DownloadManager, id: Long): Boolean =
+    private fun hasReusableDownload(dm: DownloadManager, id: Long): Boolean =
         runCatching {
-            dm.query(DownloadManager.Query().setFilterById(id)).use { cursor -> cursor.moveToFirst() }
+            dm.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+                cursor.moveToFirst() &&
+                    cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) !=
+                    DownloadManager.STATUS_FAILED
+            }
         }.getOrDefault(false)
 
     private data class QueryState(
