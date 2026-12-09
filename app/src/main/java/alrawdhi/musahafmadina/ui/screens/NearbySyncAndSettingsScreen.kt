@@ -899,7 +899,7 @@ fun NearbySyncAndSettingsScreen(
 
     settingsAvailableUpdate?.let { update ->
         AlertDialog(
-            onDismissRequest = { if (!settingsDownloading) settingsAvailableUpdate = null },
+            onDismissRequest = { settingsAvailableUpdate = null },
             title = { Text("إصدار جديد متوفر") },
             text = {
                 Column {
@@ -945,7 +945,7 @@ fun NearbySyncAndSettingsScreen(
                 ) { Text(if (settingsDownloading) "جارٍ التنزيل..." else "تحديث الآن") }
             },
             dismissButton = {
-                OutlinedButton(onClick = { settingsAvailableUpdate = null }, enabled = !settingsDownloading) {
+                OutlinedButton(onClick = { settingsAvailableUpdate = null }) {
                     Text("متابعة في الخلفية")
                 }
             }

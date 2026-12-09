@@ -407,8 +407,12 @@ private fun MushafRootApp(viewModel: MushafViewModel) {
         availableUpdate?.let { update ->
             AlertDialog(
                 onDismissRequest = {
-                    viewModel.snoozeUpdatePromptForTwoWeeks()
-                    availableUpdate = null
+                    if (isDownloadingUpdate) {
+                        availableUpdate = null
+                    } else {
+                        viewModel.snoozeUpdatePromptForTwoWeeks()
+                        availableUpdate = null
+                    }
                 },
                 title = {
                     Text(
@@ -486,13 +490,16 @@ private fun MushafRootApp(viewModel: MushafViewModel) {
                 },
                 dismissButton = {
                         TextButton(
-                            enabled = !isDownloadingUpdate,
                             onClick = {
-                                viewModel.snoozeUpdatePromptForTwoWeeks()
-                                availableUpdate = null
+                                if (isDownloadingUpdate) {
+                                    availableUpdate = null
+                                } else {
+                                    viewModel.snoozeUpdatePromptForTwoWeeks()
+                                    availableUpdate = null
+                                }
                             }
                         ) {
-                            Text("إلغاء — عدم التذكير لمدة أسبوعين")
+                            Text(if (isDownloadingUpdate) "متابعة في الخلفية" else "إلغاء — عدم التذكير لمدة أسبوعين")
                     }
                 }
             )
