@@ -787,7 +787,7 @@ fun NearbySyncAndSettingsScreen(
                     item(key = "about") {
                         SectionCard(
                             title = "عن التطبيق والتواصل",
-                            subtitle = "القرآن الكريم • مصحف المدينة برواية حفص",
+                            subtitle = "القرآن الكريم ـ مصحف المدينة • برواية حفص عن عاصم • بدون إعلانات",
                             icon = Icons.Rounded.Email,
                             accentColor = MaterialTheme.colorScheme.primary
                         ) {
